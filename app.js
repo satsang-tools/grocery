@@ -144,15 +144,47 @@ function totalsBar() {
     sum.estimated && `Includes ${count(sum.estimated, 'estimated weight')}.`,
     leftOut(sum) && `Not counted: ${leftOut(sum)}.`,
   ];
-  const { target, more } = m.nextTen(produce.cents);
-  let discount = '';
-  if (produce.exactCents >= 1000) discount = 'Enough for one $5 discount.';
-  else if (produce.cents >= 1000) discount = 'Enough for one $5 discount only if the estimates hold.';
-  const small = [discount, ...notes(produce)].filter(Boolean).join(' ');
+  const { ready, next: more, groups } = m.checkoutGroups(state);
+  const about = produce.estimated ? 'About ' : '';
+  const small = [
+    ready && produce.estimated && 'Counts on estimated weights.',
+    ready ? `${about}${money(produce.cents)} of produce.` : '',
+    ...notes(produce),
+  ].filter(Boolean).join(' ');
   return `<div id="totals">${line('Cart', all, notes(all))}
-    <div class="goal"><b>${produce.estimated ? 'About ' : ''}${money(produce.cents)} toward $${target / 100}</b><b>${money(more)} to go</b></div>
-    <div class="bar" aria-hidden="true"><i style="width:${(produce.cents * 100) / target}%"></i></div>
-    ${small ? `<div class="soft">${esc(small)}</div>` : ''}</div>`;
+    <button id="goal" data-do="groups" ${groups.length ? '' : 'disabled'}>
+      <span class="goal"><b>${ready ? `${count(ready, 'group')} of $10+` : `${about}${money(produce.cents)} toward $10`}</b><b>${money(more)} ${ready ? 'to next' : 'to go'}</b></span>
+      <span class="bar" aria-hidden="true"><i style="width:${Math.max(0, 1000 - more) / 10}%"></i></span>
+      <span class="under"><span class="soft">${esc(small)}</span>${groups.length ? '<b>See groups ›</b>' : ''}</span>
+    </button></div>`;
+}
+
+/** What to bring to the register for each checkout. */
+function groupsSheet() {
+  const { ready, groups, next, missing } = m.checkoutGroups(state);
+  const { all, produce } = m.cartTotals(state);
+  const amount = (g) => `${g.estimated ? 'about ' : ''}${money(g.cents)}`;
+  const what = (l) => {
+    if (l.qty === null) return `${l.estimated ? 'about ' : ''}${l.item.weight ?? l.item.lastWeight} lb`;
+    return l.item.qty > 1 ? `${l.qty} of ${l.item.qty}` : '';
+  };
+  const card = (g, n) => {
+    const over = g.cents - 1000;
+    let note = '';
+    if (over >= 0 && g.estimated) note = 'Uses an estimated weight. Weigh it to be sure of $10.';
+    else if (over >= 0 && over < 25 && g.weighed) note = `Only ${money(over)} over $10. The register may weigh it a little lighter.`;
+    return `<h3><span>${ready ? `Checkout ${n + 1}` : 'So far'}</span><span>${amount(g)}</span></h3>
+      <ul class="card">${g.lines.map((l) => `<li><span>${esc(l.item.name)} <span class="soft">${esc(what(l))}</span></span><span>${money(l.cents)}</span></li>`).join('')}</ul>
+      ${note ? `<p class="soft">${esc(note)}</p>` : ''}`;
+  };
+  const rest = all.cents - produce.cents;
+  openSheet(`<h2>${ready ? `${count(ready, 'checkout')} of $10 or more` : 'Not at $10 yet'}</h2>
+    ${ready ? '<p class="soft">Each one earns its own $5 discount. All your produce is included, spread so each group is safely over $10 where possible.</p>' : ''}
+    ${groups.map(card).join('')}
+    <p>${money(next)} more produce makes ${ready ? 'another group' : 'a group of $10'}. The items may move between groups as you add more.</p>
+    ${missing.length ? `<p>Not in a group yet, because the price or weight is missing: ${esc(missing.map((i) => i.name).join(', '))}.</p>` : ''}
+    ${rest > 0 ? `<p>The rest of your cart, ${money(rest)}, can go with any checkout.</p>` : ''}
+    <div class="actions"><button type="button" class="primary" data-do="close">Done</button></div>`);
 }
 
 function areasScreen() {
@@ -548,6 +580,7 @@ const ACTIONS = {
   'edit-area': areaSheet,
   'pick-here': hereSheet,
   finish: finishSheet,
+  groups: groupsSheet,
   close: closeSheet,
   here(id) {
     closeSheet();

@@ -73,7 +73,15 @@ h2 .soft { font-weight: 400; }
 #bottom { position: sticky; bottom: 0; z-index: 2; background: var(--card); padding-bottom: env(safe-area-inset-bottom); }
 #here { display: flex; flex-direction: column; gap: 8px; padding: 8px 12px 0; border-top: 1px solid var(--line); }
 #totals { display: grid; gap: 5px; line-height: 1.25; }
+#goal { display: grid; gap: 5px; width: 100%; padding: 4px 0; border: 0; background: none; text-align: left; line-height: 1.25; }
+#goal:disabled { cursor: default; color: inherit; }
+.under { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.under b { flex: none; margin-left: auto; color: var(--green); font-size: 16px; }
 .goal { display: flex; justify-content: space-between; gap: 12px; font-size: 20px; }
+dialog h3 { display: flex; justify-content: space-between; gap: 12px; font-size: 19px; margin: 16px 4px 6px; }
+dialog ul { list-style: none; margin: 0 0 8px; padding: 0; }
+dialog li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; }
+dialog li + li { border-top: 1px solid var(--line); }
 .bar { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--green); }
 #here .on { background: var(--tint); border-color: var(--green); font-weight: 600; }

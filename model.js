@@ -241,10 +241,147 @@ export function cartTotals(state) {
   return { all: addUp(cart), produce: addUp(cart.filter((i) => isProduce(state, i))) };
 }
 
-/** From a total in cents, the next multiple of $10 and how far away it is. */
-export function nextTen(cents) {
-  const target = (Math.floor(cents / 1000) + 1) * 1000;
-  return { target, more: target - cents };
+// ---- Checkout groups ----
+
+const GROUP = 1000; // each checkout needs $10 of produce to earn its discount
+const MOST_PIECES = 12; // a large quantity is divided in no more than this many parts
+const MOST_STEPS = 60000; // keeps the search quick on a phone
+
+const under = (sum) => Math.max(0, GROUP - sum);
+const sumOf = (pieces) => pieces.reduce((sum, p) => sum + p.cents, 0);
+
+/**
+ * Deals pieces into `size` groups. Prefers, in order: the fewest groups short of
+ * $10, the least money short, then the largest smallest group, so that each has
+ * room to spare if the register weighs a little light. Tries every way for an
+ * ordinary cart, and stops at the best found for a huge one. `evenly` only
+ * decides what is tried first: level groups, or filling one group at a time.
+ */
+function deal(pieces, size, evenly) {
+  const sorted = [...pieces].sort((a, b) => b.cents - a.cents);
+  const total = sumOf(sorted);
+  const sums = Array(size).fill(0);
+  const places = [];
+  const seen = new Set();
+  const short = () => sums.reduce((sum, s) => sum + under(s), 0);
+  const first = evenly
+    ? (a, b) => sums[a] - sums[b]
+    : (a, b) => (sums[a] >= GROUP) - (sums[b] >= GROUP) || sums[b] - sums[a];
+  let best = null;
+  let steps = 0;
+  let finished = false;
+
+  (function place(n, remaining) {
+    if (finished || (best && steps > MOST_STEPS)) return;
+    steps += 1;
+    if (best && best.count <= 1 && short() - remaining > best.short) return;
+    if (n === sorted.length) {
+      const now = { count: sums.filter(under).length, short: short(), least: Math.min(...sums) };
+      const better = best && (best.count - now.count || best.short - now.short || now.least - best.least);
+      if (!best || better > 0) {
+        best = { ...now, places: [...places] };
+        finished = now.short === 0 && now.least === Math.floor(total / size);
+      }
+      return;
+    }
+    const key = `${n}:${[...sums].sort((a, b) => a - b)}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    const tried = new Set();
+    for (const g of sums.map((_, i) => i).sort(first)) {
+      if (tried.has(sums[g])) continue;
+      tried.add(sums[g]);
+      sums[g] += sorted[n].cents;
+      places[n] = g;
+      place(n + 1, remaining - sorted[n].cents);
+      sums[g] -= sorted[n].cents;
+    }
+  })(0, total);
+
+  return { ...best, groups: sums.map((_, g) => sorted.filter((p, n) => best.places[n] === g)) };
+}
+
+/** Cuts groups down to what they need for $10, and gathers what they can spare. */
+function trim(groups) {
+  const spare = [];
+  const kept = groups.map((group) => {
+    let sum = sumOf(group);
+    return [...group].sort((a, b) => b.cents - a.cents).filter((p) => {
+      if (sum - p.cents < GROUP) return true;
+      sum -= p.cents;
+      spare.push(p);
+      return false;
+    });
+  });
+  return { kept, spare };
+}
+
+/** How much more produce would make one more group, leaving these at $10 or more. */
+function moreForNext(pieces, ready) {
+  const dealt = deal(pieces, ready.length + 1, false);
+  // With too many pieces to search fully, go by what the ready groups can spare.
+  return dealt.count === 1 ? dealt.short : under(sumOf(trim(ready).spare));
+}
+
+/**
+ * Splits the produce in the cart into as many checkouts of $10 or more as it can.
+ * ready: how many groups reach $10. groups: what goes in each (one short group if
+ * none do). next: how many more cents of produce would make one more group. missing: produce that can't be placed yet, for lack of a
+ * price or weight. A weighed item stays whole; a quantity can be divided.
+ */
+export function checkoutGroups(state) {
+  const produce = state.items.filter((i) => i.inCart && isProduce(state, i)).sort(byName);
+  const pieces = [];
+  for (const item of produce) {
+    const cost = itemCost(item);
+    if (cost.missing) continue;
+    if (item.soldBy === 'lb') {
+      pieces.push({ item, qty: null, cents: cost.cents, estimated: cost.estimated });
+      continue;
+    }
+    const step = Math.ceil(item.qty / MOST_PIECES);
+    for (let left = item.qty; left > 0; left -= step) {
+      const qty = Math.min(step, left);
+      pieces.push({ item, qty, cents: qty * item.priceCents, estimated: false });
+    }
+  }
+
+  let ready = [];
+  for (let size = Math.floor(sumOf(pieces) / GROUP); size > 0 && !ready.length; size -= 1) {
+    for (const evenly of [true, false]) {
+      const dealt = ready.length ? null : deal(pieces, size, evenly);
+      if (dealt?.count === 0) ready = dealt.groups;
+    }
+  }
+
+  // A huge cart isn't searched fully, so the groups may be able to spare another.
+  for (let { kept, spare } = trim(ready); sumOf(spare) >= GROUP; { kept, spare } = trim(ready)) ready = [...kept, spare];
+
+  const shown = ready.length || !pieces.length ? ready : [pieces];
+  const groups = shown.map((group) => {
+    const lines = [];
+    for (const p of group) {
+      const same = lines.find((l) => l.item === p.item);
+      if (same) {
+        same.qty += p.qty;
+        same.cents += p.cents;
+      } else {
+        lines.push({ ...p });
+      }
+    }
+    return {
+      lines: lines.sort((a, b) => byName(a.item, b.item)),
+      cents: sumOf(group),
+      estimated: group.some((p) => p.estimated),
+      weighed: group.some((p) => p.qty === null),
+    };
+  });
+  return {
+    ready: ready.length,
+    groups,
+    next: moreForNext(pieces, ready),
+    missing: produce.filter((i) => itemCost(i).missing),
+  };
 }
 
 // ---- Weights ----
