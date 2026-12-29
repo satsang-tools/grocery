@@ -138,8 +138,6 @@ function shopScreen() {
 function totalsBar() {
   const { all, produce } = m.cartTotals(state);
   const leftOut = (sum) => [sum.noPrice && `${sum.noPrice} with no price`, sum.noWeight && `${sum.noWeight} with no weight`].filter(Boolean).join(', ');
-  const line = (label, sum, notes) =>
-    `<div><b>${label}: ${sum.estimated ? 'about ' : ''}${money(sum.cents)}</b> <span class="soft">${esc(notes.filter(Boolean).join(' '))}</span></div>`;
   const notes = (sum) => [
     sum.estimated && `Includes ${count(sum.estimated, 'estimated weight')}.`,
     leftOut(sum) && `Not counted: ${leftOut(sum)}.`,
@@ -147,11 +145,12 @@ function totalsBar() {
   const { ready, next: more, groups } = m.checkoutGroups(state);
   const about = produce.estimated ? 'About ' : '';
   const small = [
-    ready && produce.estimated && 'Counts on estimated weights.',
     ready ? `${about}${money(produce.cents)} of produce.` : '',
     ...notes(produce),
   ].filter(Boolean).join(' ');
-  return `<div id="totals">${line('Cart', all, notes(all))}
+  return `<div id="totals">
+    <div class="goal"><b>Cart total, full price</b><b>${all.estimated ? 'about ' : ''}${money(all.cents)}</b></div>
+    ${notes(all).some(Boolean) ? `<div class="soft">${esc(notes(all).filter(Boolean).join(' '))}</div>` : ''}
     <button id="goal" data-do="groups" ${groups.length ? '' : 'disabled'}>
       <span class="goal"><b>${ready ? `${count(ready, 'group')} of $10+` : `${about}${money(produce.cents)} toward $10`}</b><b>${money(more)} ${ready ? 'to next' : 'to go'}</b></span>
       <span class="bar" aria-hidden="true"><i style="width:${Math.max(0, 1000 - more) / 10}%"></i></span>

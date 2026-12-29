@@ -1,6 +1,6 @@
 // Keeps a full copy of the app on the phone so it opens without signal.
 // STAMP is filled in by `npm run stamp`; a new value makes phones fetch the new version.
-const STAMP = '5b875c45afc7';
+const STAMP = 'e11cd9635a4c';
 const PREFIX = 'grocery-app-';
 const CACHE = PREFIX + STAMP;
 const FILES = [
