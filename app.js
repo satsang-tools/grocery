@@ -292,12 +292,13 @@ function itemSheet(id) {
   });
 }
 
+const POUNDS = ['1', '2', '3', '4'];
 const EIGHTHS = ['1/8', '1/4', '3/8', '1/2', '5/8', '3/4', '7/8'];
 
 /**
- * Asks for the scale's weight. Pounds are typed and a fraction is tapped,
- * because phone number pads have no slash. It opens at the top of the screen,
- * clear of the keyboard. `check` is the cart check it follows, if any:
+ * Asks for the scale's weight. Pounds and a fraction can both be tapped, so the
+ * phone's keyboard stays away unless a field is tapped. It opens at the top of
+ * the screen, clear of that keyboard. `check` is the cart check it follows, if any:
  * { before, message, extra }, so one Undo covers both.
  */
 function weightSheet(id, check = null) {
@@ -310,6 +311,7 @@ function weightSheet(id, check = null) {
       <label><span>Pounds</span><input name="weight" value="${esc(fraction ? pounds ?? '' : item.weight ?? '')}" inputmode="decimal" autocomplete="off"></label>
       <label><span>Price per pound</span><input name="price" value="${item.priceCents === null ? '' : m.formatPrice(item.priceCents)}" inputmode="decimal" autocomplete="off"></label>
     </div>
+    <div class="chips" role="group" aria-label="Whole pounds">${POUNDS.map((n) => `<button type="button" data-pounds="${n}">${n}</button>`).join('')}</div>
     <div class="chips" role="group" aria-label="Fraction of a pound">${[...EIGHTHS, ''].map(chip).join('')}</div>
     <p id="sum" role="status"></p>
     <p class="error" role="alert"></p>
@@ -328,10 +330,13 @@ function weightSheet(id, check = null) {
   const form = $('sheet').querySelector('form');
   const { weight: field, price } = form.elements;
   const wholePounds = () => /^\s*\d*\s*$/.test(field.value);
+  /** The whole pounds in the field, dropping any decimal or typed fraction after them. */
+  const wholePart = () => (wholePounds() ? field.value.trim() : /^\s*(\d+)(?=[\s.,-])/.exec(field.value)?.[1] ?? '');
   const entered = () => m.weightText(`${field.value} ${fraction}`);
 
   function update() {
     for (const b of form.querySelectorAll('[data-fraction]')) b.setAttribute('aria-pressed', b.dataset.fraction === fraction);
+    for (const b of form.querySelectorAll('[data-pounds]')) b.setAttribute('aria-pressed', wholePounds() && b.dataset.pounds === field.value.trim());
     form.querySelector('.error').textContent = '';
     const units = m.parseWeight(entered());
     const cents = m.parsePrice(price.value);
@@ -348,15 +353,19 @@ function weightSheet(id, check = null) {
     update();
   });
   price.addEventListener('input', update);
-  form.querySelector('.chips').addEventListener('click', (event) => {
-    const button = event.target.closest('[data-fraction]');
+  form.addEventListener('click', (event) => {
+    const button = event.target.closest('.chips button');
     if (!button) return;
-    fraction = button.dataset.fraction;
-    if (fraction && !wholePounds()) field.value = /^\s*(\d+)(?=[\s.,-])/.exec(field.value)?.[1] ?? '';
+    const { pounds: whole, fraction: part } = button.dataset;
+    if (whole) {
+      field.value = button.getAttribute('aria-pressed') === 'true' ? '' : whole; // tapping again clears it
+    } else {
+      fraction = part;
+      if (fraction) field.value = wholePart();
+    }
     update();
   });
   update();
-  field.focus();
 }
 
 function areaSheet(id) {
