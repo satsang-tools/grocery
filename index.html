@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Grocery list</title>
+<meta name="theme-color" content="#1f6b45">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Grocery">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+  <h1 id="title"></h1>
+  <span id="count"></span>
+</header>
+<div id="warning" role="alert" hidden></div>
+<form id="quick" hidden>
+  <input id="quick-text" type="text" aria-label="Add or find an item" placeholder="Add or find an item"
+    autocomplete="off" autocapitalize="sentences" enterkeyhint="done" maxlength="80">
+  <button class="primary">Add</button>
+</form>
+<main id="main"></main>
+<div id="bottom">
+  <div id="toast" role="status" hidden></div>
+  <div id="here" hidden></div>
+  <nav id="tabs" aria-label="Screens">
+    <button data-do="tab" data-id="kitchen">Kitchen</button>
+    <button data-do="tab" data-id="shop">Shop</button>
+    <button data-do="tab" data-id="areas">Areas</button>
+    <button data-do="tab" data-id="backup">Backup</button>
+  </nav>
+</div>
+<dialog id="sheet"></dialog>
+<input id="file" type="file" aria-label="Backup file to restore" hidden>
+</body>
+</html>
