@@ -54,10 +54,8 @@ h2 .soft { font-weight: 400; }
 .check .soft { display: block; }
 .done .check b { text-decoration: line-through; color: var(--soft); }
 .check b { font-weight: 500; }
-.ten { flex: none; width: 54px; padding: 0; }
-.ten span { display: inline-block; padding: 4px 7px; border: 1px dashed var(--soft); border-radius: 99px; font-size: 15px; color: var(--soft); }
-.ten[aria-pressed=true] span { background: var(--green); border: 1px solid var(--green); color: var(--on-green); font-weight: 700; }
-.weigh { flex: none; width: 48px; padding: 0; font-size: 17px; color: var(--green); font-weight: 600; }
+.match { flex: none; align-self: center; padding: 0 4px; color: var(--green); font-size: 16px; font-weight: 600; }
+.weigh { flex: none; width: 48px; padding: 0; font-size: 17px; color: var(--text); }
 .more, .move { flex: none; width: 52px; padding: 0; color: var(--soft); font-size: 20px; }
 .move:disabled { opacity: .25; }
 .fold {

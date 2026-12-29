@@ -97,8 +97,8 @@ function itemRow(item, action, checked, detail) {
     <button class="check" role="checkbox" aria-checked="${checked}" data-do="${action}" data-id="${esc(item.id)}">
       <i aria-hidden="true"></i><span><b>${esc(item.name)}</b>${item.qty > 1 ? ` ×${item.qty}` : ''}${small ? `<span class="soft">${esc(small)}</span>` : ''}</span>
     </button>
+    ${action === 'cart' && m.isProduce(state, item) ? '<span class="match">match</span>' : ''}
     ${action === 'cart' && checked && item.soldBy === 'lb' ? `<button class="weigh" data-do="weigh" data-id="${esc(item.id)}" aria-label="Weight of ${esc(item.name)}">lb</button>` : ''}
-    ${action === 'cart' && checked ? `<button class="ten" data-do="ten" data-id="${esc(item.id)}" aria-pressed="${m.isProduce(state, item)}" aria-label="${esc(item.name)} counts toward the $10"><span>$10</span></button>` : ''}
     <button class="more" data-do="edit-item" data-id="${esc(item.id)}" aria-label="Edit ${esc(item.name)}">•••</button>
   </div>`;
 }
@@ -129,7 +129,7 @@ function shopScreen() {
   }
   if (list.done.length) {
     html += `<button class="fold" data-do="fold-done" aria-expanded="${!doneFolded}"><b>Done</b><span class="soft">${list.done.length} in the cart</span>${doneFolded ? '▾' : '▴'}</button>`;
-    if (!doneFolded) html += `<div class="card done">${rows(list.done, areaName)}</div><p class="soft">Tap an item to take it back out. Tap $10 to count it toward the $10 for produce, or not.</p>`;
+    if (!doneFolded) html += `<div class="card done">${rows(list.done, areaName)}</div><p class="soft">Tap an item to take it back out. To change whether an item counts as a match, tap •••.</p>`;
   }
   return html + '<button class="wide" data-do="finish">Finish trip…</button>';
 }
@@ -300,7 +300,7 @@ function itemSheet(id) {
       <label><span>Price (optional)</span><input name="price" value="${item.priceCents === null ? '' : m.formatPrice(item.priceCents)}" inputmode="decimal" autocomplete="off"></label>
       <fieldset><legend>Sold</legend><div class="pick">${sold('each', 'Each')}${sold('lb', 'By lb')}</div></fieldset>
     </div>
-    <label class="tick"><input type="checkbox" name="produce" ${m.isProduce(state, item) ? 'checked' : ''}><span>Counts toward the $10 for produce</span></label>
+    <label class="tick"><input type="checkbox" name="produce" ${m.isProduce(state, item) ? 'checked' : ''}><span>Qualifies for the match</span></label>
     <p class="error" role="alert"></p>
     <div class="actions"><button type="button" class="danger" data-do="delete-item" data-id="${esc(id)}">Delete</button>${CANCEL}<button class="primary">Save</button></div>`,
   (form) => {
@@ -556,11 +556,6 @@ const ACTIONS = {
     }
   },
   weigh: (id) => weightSheet(id),
-  ten(id) {
-    const item = m.findItem(state, id);
-    const produce = !m.isProduce(state, item);
-    commit(m.updateItem(state, id, { produce }), `${produce ? 'Counts' : "Doesn't count"} toward the $10: ${item.name}.`);
-  },
   'move-here'(id) {
     const here = m.findArea(state, state.currentAreaId);
     if (here) commit(m.updateItem(state, id, { areaId: here.id }), `Moved to ${here.name}: ${m.findItem(state, id).name}.`);
