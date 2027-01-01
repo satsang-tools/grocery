@@ -31,7 +31,6 @@ function newItem(name) {
     qty: 1, // how many to get; always a whole number
     priceCents: null, // whole cents, for one or for one pound
     soldBy: 'each', // 'each' or 'lb'
-    spot: '',
     produce: null, // counts toward the produce discount: true or false if set by hand, null to go by its area
     weight: null, // this trip's weight in pounds, as entered: '2.4' or '2 3/8'
     lastWeight: null, // the weight from an earlier trip, used as an estimate
@@ -66,7 +65,6 @@ export function updateItem(state, id, change) {
     next.name = tidy(next.name);
     if (!next.name) delete next.name;
   }
-  if ('spot' in next) next.spot = tidy(next.spot);
   if ('qty' in next) next.qty = wholeQty(next.qty);
   if ('areaId' in next) {
     if (!findArea(state, next.areaId)) next.areaId = null;
@@ -478,7 +476,6 @@ export function parseState(text) {
         qty: wholeQty(i.qty ?? 1),
         priceCents: Number.isInteger(i.priceCents) && i.priceCents >= 0 ? i.priceCents : null,
         soldBy: i.soldBy === 'lb' ? 'lb' : 'each',
-        spot: tidy(i.spot),
         produce: typeof i.produce === 'boolean' ? i.produce : null,
         weight: savedWeight(i.weight),
         lastWeight: savedWeight(i.lastWeight),

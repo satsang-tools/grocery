@@ -92,7 +92,7 @@ function priceText(item) {
 
 function itemRow(item, action, checked, detail) {
   const price = priceText(item);
-  const small = [detail, item.spot, price].filter(Boolean).join(' · ');
+  const small = [detail, price].filter(Boolean).join(' · ');
   return `<div class="row">
     <button class="check" role="checkbox" aria-checked="${checked}" data-do="${action}" data-id="${esc(item.id)}">
       <i aria-hidden="true"></i><span><b>${esc(item.name)}</b>${item.qty > 1 ? ` ×${item.qty}` : ''}${small ? `<span class="soft">${esc(small)}</span>` : ''}</span>
@@ -291,7 +291,6 @@ function itemSheet(id) {
   openSheet(`<h2>Edit item</h2>
     <label><span>Name</span><input name="name" value="${esc(item.name)}" maxlength="80" autocomplete="off"></label>
     <label><span>Area</span><select name="areaId"><option value="">Not placed yet</option>${areas}</select></label>
-    <label><span>Spot, such as "top shelf, left end"</span><input name="spot" value="${esc(item.spot)}" maxlength="120" autocomplete="off"></label>
     <fieldset><legend>How many</legend><div class="qty">
       <button type="button" data-do="less" aria-label="One fewer">−</button>
       <input name="qty" value="${item.qty}" inputmode="numeric" aria-label="How many" autocomplete="off">
@@ -310,7 +309,7 @@ function itemSheet(id) {
     if (!/^\s*[1-9]\d{0,2}\s*$/.test(f.get('qty'))) return fail(form, 'How many should be a whole number from 1 to 999.');
     if (priceCents === undefined) return fail(form, 'The price should look like 3.49.');
     commit(m.updateItem(state, id, {
-      name: f.get('name'), areaId: f.get('areaId') || null, spot: f.get('spot'), qty: f.get('qty'), priceCents, soldBy: f.get('soldBy'),
+      name: f.get('name'), areaId: f.get('areaId') || null, qty: f.get('qty'), priceCents, soldBy: f.get('soldBy'),
       produce: produceSet ? tick.checked : item.produce,
     }), 'Saved.');
   });
@@ -650,6 +649,10 @@ $('quick').addEventListener('submit', (event) => {
     const next = m.quickAdd(state, text);
     if (next === state) toast(`Already on the list: ${text}.`);
     else commit(next, next.items.length > had ? `Added ${text}.` : `Back on the list: ${text}.`);
+    if (next.items.length > had) {
+      itemSheet(next.items.at(-1).id); // a new item goes straight to its price, area and so on
+      clearTimeout(toastTimer); // the message waits behind the sheet
+    }
   }
   render();
 });
